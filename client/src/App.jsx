@@ -4,14 +4,28 @@ import { Logo, Spinner, Toasts } from './components/ui';
 import Auth from './components/Auth';
 import Dashboard from './components/Dashboard';
 import Room from './components/Room';
+import Browse from './components/Browse';
+import Nav from './components/Nav';
 
 function parseRoute() {
   const match = window.location.pathname.match(/^\/room\/([^/]+)\/?$/);
   const params = new URLSearchParams(window.location.search);
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  const page = match ? 'room'
+    : path === '/browse' ? 'browse'
+    : path === '/search' ? 'search'
+    : path === '/my-room' ? 'my-room'
+    : 'home';
   return {
+    page,
     roomId: match ? decodeURIComponent(match[1]) : null,
     code: params.get('code') || null,
+    query: params.get('q') || '',
   };
+}
+
+function lastRoom() {
+  try { return JSON.parse(localStorage.getItem('viberoom-last-room')); } catch { return null; }
 }
 
 export default function App() {
@@ -99,8 +113,17 @@ export default function App() {
   }, []);
 
   const openRoom = useCallback((roomId, code) => {
+    localStorage.setItem('viberoom-last-room', JSON.stringify({ roomId, code: code || null }));
     navigate(`/room/${encodeURIComponent(roomId)}${code ? `?code=${encodeURIComponent(code)}` : ''}`);
   }, [navigate]);
+
+  // My Room: reopen the most recent room, or fall back to the dashboard
+  // room list when there is none yet.
+  useEffect(() => {
+    if (!token || !user || route.page !== 'my-room') return;
+    const last = lastRoom();
+    if (last?.roomId) openRoom(last.roomId, last.code);
+  }, [token, user, route.page, openRoom]);
 
   if (checking) {
     return (
@@ -124,25 +147,44 @@ export default function App() {
 
       {!token || !user ? (
         <Auth onAuth={handleAuth} notify={notify} />
-      ) : route.roomId ? (
-        <Room
-          key={route.roomId}
-          token={token}
-          user={user}
-          roomId={route.roomId}
-          inviteCode={route.code}
-          onBack={() => navigate('/')}
-          notify={notify}
-        />
       ) : (
-        <Dashboard
-          token={token}
-          user={user}
-          onUser={handleUserUpdate}
-          onOpenRoom={openRoom}
-          onLogout={handleLogout}
-          notify={notify}
-        />
+        <>
+          <Nav active={route.page === 'room' ? 'my-room' : route.page} onNavigate={navigate} />
+          <div className="pb-20 sm:pb-0">
+          {route.roomId ? (
+            <Room
+              key={route.roomId}
+              token={token}
+              user={user}
+              roomId={route.roomId}
+              inviteCode={route.code}
+              onBack={() => navigate('/')}
+              notify={notify}
+            />
+          ) : route.page === 'browse' || route.page === 'search' ? (
+            <main className="relative z-[2] mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-5">
+              <Browse
+                key={route.page}
+                token={token}
+                notify={notify}
+                onOpenRoom={openRoom}
+                initialQuery={route.query}
+                autoFocusSearch={route.page === 'search'}
+              />
+            </main>
+          ) : (
+            <Dashboard
+              token={token}
+              user={user}
+              onUser={handleUserUpdate}
+              onOpenRoom={openRoom}
+              onLogout={handleLogout}
+              notify={notify}
+              onBrowse={() => navigate('/browse')}
+            />
+          )}
+          </div>
+        </>
       )}
       <Toasts toasts={toasts} />
     </div>

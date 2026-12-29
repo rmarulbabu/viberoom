@@ -25,6 +25,11 @@ platform restrictions and video access permissions are respected.
   play / pause / seek / volume / fullscreen / progress, drift correction,
   late joiners land at the live position
 - Real-time chat with timestamps and auto-scroll
+- **Browse & Discover**: thumbnail grid, search by title, and
+  Trending / Movies / Music / Entertainment categories. Tap a video and
+  it starts in your room (pick an existing room or create one), synced
+  for everyone. Home / Browse / Search / My Room navigation (bottom tab
+  bar on mobile), plus a Browse button inside every room.
 
 ## Run locally
 
@@ -66,6 +71,8 @@ Authenticated routes need `Authorization: Bearer <token>`.
 | POST | `/api/rooms/:id/leave` | — | `{ok}` |
 | POST | `/api/rooms/:id/close` | — | `{ok}` owner only |
 | PATCH | `/api/rooms/:id/settings` | `{controlMode}` | `{room}` owner only |
+| GET | `/api/browse?category=&q=` | — | `{videos,source,category,query,categories}` |
+| POST | `/api/rooms/:id/playback` | `{playback}` | `{room,playback}` members only |
 | GET | `/health` | — | `{status:"ok"}` |
 
 ### Socket.IO events
@@ -84,6 +91,20 @@ Connect with `auth: { token }`.
 See `.env.example`. Server: `PORT`, `MONGODB_URI`, `JWT_SECRET`,
 `CLIENT_ORIGIN` (comma-separated allowed origins). Client: `VITE_API_URL`.
 Never commit real secrets.
+
+### Browse catalogue source
+
+Browse works out of the box with no API key: the backend fetches public
+YouTube search metadata (title, thumbnail, channel, duration) and
+playback always uses the official YouTube embed, so embed permissions
+are respected. Results are cached for 10 minutes. If the live catalogue
+cannot be reached, a clearly labelled built-in demo catalogue of
+embeddable videos is served instead.
+
+Optional, for the official API: create a YouTube Data API v3 key in
+Google Cloud Console (enable "YouTube Data API v3", create an API key,
+restrict it to that API) and set `YOUTUBE_API_KEY` on the server.
+Set `VIBEROOM_BROWSE_SOURCE=demo` to force the demo catalogue.
 
 ## Deployment
 

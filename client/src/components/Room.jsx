@@ -6,6 +6,7 @@ import {
 } from '../lib/utils';
 import { Logo, Spinner, Avatar, Skeleton, ErrorBanner, ConfirmModal } from './ui';
 import Player from './Player';
+import Browse from './Browse';
 
 async function copyText(text) {
   try {
@@ -41,6 +42,7 @@ export default function Room({ token, user, roomId, inviteCode, onBack, notify }
   const [actionBusy, setActionBusy] = useState(false);
   const [modeBusy, setModeBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [browseOpen, setBrowseOpen] = useState(false);
 
   const socketRef = useRef(null);
   const chatScrollRef = useRef(null);
@@ -363,6 +365,7 @@ export default function Room({ token, user, roomId, inviteCode, onBack, notify }
             {connected ? 'Connected' : 'Connecting…'} · {onlineCount} online
           </p>
         </div>
+        <button type="button" className="btn-ghost" onClick={() => setBrowseOpen(true)}>🧭 Browse</button>
         <button type="button" onClick={copyCode} title="Copy room code"
           className="rounded-full border border-purple-400/30 bg-purple-500/10 px-3.5 py-2 font-mono text-sm font-bold tracking-[.25em] text-purple-200 transition hover:bg-purple-500/20">
           {room.code}
@@ -527,6 +530,41 @@ export default function Room({ token, user, roomId, inviteCode, onBack, notify }
           </section>
         </aside>
       </div>
+
+      {browseOpen && (
+        <div className="fixed inset-0 z-[70] overflow-y-auto bg-[#0b0618]/97 backdrop-blur-xl animate-fade-in" role="dialog" aria-modal="true" aria-label="Browse videos for this room">
+          <div className="mx-auto w-full max-w-7xl px-4 pb-16 pt-5 sm:px-5">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <p className="text-sm text-zinc-400">
+                Picking for <span className="font-semibold text-zinc-100">{room.name}</span> — it plays for everyone, in sync.
+                {!canControl && ' (Owner controls playback in this room.)'}
+              </p>
+              <button type="button" className="btn-ghost shrink-0 !rounded-full" onClick={() => setBrowseOpen(false)}>
+                ✕ Back to room
+              </button>
+            </div>
+            <Browse
+              token={token}
+              notify={notify}
+              compact
+              onSelectVideo={(video) => {
+                if (!canControl) {
+                  notify('Only the room owner can change the video right now.', 'error');
+                  return;
+                }
+                const pb = {
+                  sourceType: 'youtube', videoId: video.videoId, url: null,
+                  title: video.title.slice(0, 120), position: 0, playing: true, updatedAt: Date.now(),
+                };
+                emitPlayback(pb);
+                pushSync(pb);
+                setBrowseOpen(false);
+                notify(`Now playing: ${video.title}`, 'success');
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       <ConfirmModal
         open={Boolean(confirm)}

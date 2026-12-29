@@ -9,6 +9,7 @@ const { Presence } = require('./utils/presence');
 const { HttpError } = require('./utils/errors');
 const { createAuthRouter } = require('./routes/auth');
 const { createRoomsRouter } = require('./routes/rooms');
+const { createBrowseRouter } = require('./routes/browse');
 const { registerSocket } = require('./socket');
 
 /**
@@ -66,8 +67,17 @@ function createApp() {
   const io = new Server(server, { cors: { origin, credentials: true } });
   registerSocket(io, presence);
 
+  const browseLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 300,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Too many browse requests, please try again later' },
+  });
+
   app.use('/api/auth', authLimiter, createAuthRouter());
   app.use('/api/rooms', apiLimiter, createRoomsRouter({ io, presence }));
+  app.use('/api/browse', browseLimiter, createBrowseRouter());
 
   app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 

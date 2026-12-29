@@ -2,8 +2,8 @@ const express = require('express');
 const Room = require('../models/Room');
 const { HttpError, asyncHandler } = require('../utils/errors');
 const { requireAuth } = require('../utils/auth');
-const { serializeRoom, serializeMessage, serializeParticipants, idOf } = require('../utils/serialize');
-const { requireObject, cleanString } = require('../utils/validate');
+const { serializeRoom, serializeMessage, serializeParticipants, serializePlayback, idOf } = require('../utils/serialize');
+const { requireObject, cleanString, validatePlayback } = require('../utils/validate');
 const {
   generateRoomCode,
   populateRoom,
@@ -148,6 +148,30 @@ function createRoomsRouter({ io, presence }) {
         room: serializeRoom(room, presence),
         messages: messages.map(serializeMessage),
       });
+    })
+  );
+
+  // POST /api/rooms/:id/playback {playback} -> {room, playback}
+  // REST twin of the socket 'playback' event: lets Browse start a video
+  // in a room (persisted + broadcast, so everyone syncs, including
+  // members who open the room afterwards). Members only; owner-only
+  // control mode is enforced exactly like the socket path.
+  router.post(
+    '/:id/playback',
+    asyncHandler(async (req, res) => {
+      const room = await loadRoomOr404(req.params.id);
+      requireMember(room, req.user);
+      if (room.closed) throw new HttpError(410, 'This room is closed');
+      if (room.controlMode === 'owner' && !isOwner(room, req.user._id)) {
+        throw new HttpError(403, 'Only the room owner can control playback in this room');
+      }
+      const body = requireObject(req.body);
+      const playback = validatePlayback(body.playback);
+      room.playback = { ...playback, updatedAt: new Date(), updatedBy: req.user._id };
+      await room.save();
+      const serialized = serializePlayback(room.playback);
+      io.to(idOf(room)).emit('playback', { playback: serialized, by: String(req.user._id) });
+      res.json({ room: serializeRoom(room, presence), playback: serialized });
     })
   );
 

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, normalizeRoom, normalizeUser, AVATAR_COLORS, fmtDate } from '../lib/utils';
-import { Logo, Spinner, Avatar, Skeleton, ErrorBanner } from './ui';
+import { Spinner, Avatar, Skeleton, ErrorBanner } from './ui';
 
-export default function Dashboard({ token, user, onUser, onOpenRoom, onLogout, notify }) {
+export default function Dashboard({ token, user, onUser, onOpenRoom, onLogout, notify, onBrowse }) {
   const [rooms, setRooms] = useState(null);
   const [roomsError, setRoomsError] = useState('');
   const [roomName, setRoomName] = useState('');
@@ -86,8 +86,7 @@ export default function Dashboard({ token, user, onUser, onOpenRoom, onLogout, n
 
   return (
     <main className="relative z-[2] mx-auto w-full max-w-6xl px-5 pb-16 pt-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 animate-fade-up">
-        <Logo />
+      <header className="flex flex-wrap items-center justify-end gap-4 animate-fade-up">
         <div className="flex items-center gap-2.5">
           <button type="button" className="btn-ghost !rounded-full !py-2 pl-2 pr-4" onClick={() => setProfileOpen((o) => !o)}
             aria-expanded={profileOpen} aria-label="Edit profile">
@@ -154,6 +153,22 @@ export default function Dashboard({ token, user, onUser, onOpenRoom, onLogout, n
           Hey {user.username.split(' ')[0]}, <span className="gradient-text">what are we watching?</span>
         </h1>
       </section>
+
+      <button type="button" onClick={onBrowse}
+        className="glass group relative mt-9 block w-full overflow-hidden rounded-3xl p-6 text-left shadow-card animate-fade-up bg-[#120b22]/70 transition hover:-translate-y-0.5 hover:border-purple-400/50 hover:shadow-glow focus:outline-none focus:ring-4 focus:ring-purple-500/25"
+        style={{ animationDelay: '110ms' }}>
+        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-fuchsia-600/30 blur-3xl" aria-hidden="true" />
+        <div className="relative flex flex-wrap items-center gap-4">
+          <span className="text-4xl" aria-hidden="true">🧭</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-xl font-bold">Browse &amp; Discover</span>
+            <span className="mt-1 block text-sm text-zinc-400">
+              Trending, movies, music and entertainment — tap a video and it starts in your room, synced for everyone.
+            </span>
+          </span>
+          <span className="btn-primary shrink-0">Browse videos →</span>
+        </div>
+      </button>
 
       <section className="mt-9 grid gap-5 md:grid-cols-2">
         <form onSubmit={createRoom} className="glass relative overflow-hidden rounded-3xl p-6 shadow-card animate-fade-up bg-[#120b22]/70"
