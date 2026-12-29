@@ -6,6 +6,7 @@ import Dashboard from './components/Dashboard';
 import Room from './components/Room';
 import Browse from './components/Browse';
 import Browser from './components/Browser';
+import Search from './components/Search';
 import Nav from './components/Nav';
 
 function parseRoute() {
@@ -167,15 +168,23 @@ export default function App() {
             <main className="relative z-[2] mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-5">
               <Browser token={token} notify={notify} onOpenRoom={openRoom} />
             </main>
-          ) : route.page === 'browse' || route.page === 'search' ? (
+          ) : route.page === 'search' ? (
             <main className="relative z-[2] mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-5">
-              <Browse
-                key={route.page}
+              <Search
+                key={route.query}
                 token={token}
                 notify={notify}
                 onOpenRoom={openRoom}
                 initialQuery={route.query}
-                autoFocusSearch={route.page === 'search'}
+              />
+            </main>
+          ) : route.page === 'browse' ? (
+            <main className="relative z-[2] mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-5">
+              <Browse
+                token={token}
+                notify={notify}
+                onOpenRoom={openRoom}
+                initialQuery={route.query}
               />
             </main>
           ) : (

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../lib/utils';
 import { classifyBrowserInput, isBlockedHost } from '../lib/browser';
-import { Spinner, Skeleton, ErrorBanner } from './ui';
 import { WatchInRoomSheet } from './Browse';
+import Search from './Search';
 
 const HOME = { kind: 'home', label: 'viberoom://home' };
 const SHORTCUTS = [
@@ -26,8 +25,6 @@ export default function Browser({ token, notify, onOpenRoom, onSelectVideo = nul
   const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
   const [blocked, setBlocked] = useState(false);
-  const [results, setResults] = useState(null);
-  const [searchError, setSearchError] = useState('');
   const [selected, setSelected] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const loadTimer = useRef(null);
@@ -45,21 +42,11 @@ export default function Browser({ token, notify, onOpenRoom, onSelectVideo = nul
       : '');
     setBlocked(current.kind === 'page' && isBlockedHost(current.url));
     setLoading(current.kind === 'page');
-    setResults(null);
-    setSearchError('');
     clearTimeout(loadTimer.current);
     if (current.kind === 'page' && !isBlockedHost(current.url)) {
       loadTimer.current = setTimeout(() => setBlocked(true), 9000);
     }
-    if (current.kind === 'search') {
-      let cancelled = false;
-      const params = new URLSearchParams({ category: 'trending' });
-      if (current.query) params.set('q', current.query);
-      api(`/api/browse?${params}`, { token })
-        .then((d) => { if (!cancelled) setResults(d.videos || []); })
-        .catch((e) => { if (!cancelled) { setResults([]); setSearchError(e.message); } });
-      return () => { cancelled = true; };
-    }
+    // 'search' entries render the Google-style Search component below.
     return () => clearTimeout(loadTimer.current);
   }, [current, token, reloadKey]);
 
@@ -103,7 +90,7 @@ export default function Browser({ token, notify, onOpenRoom, onSelectVideo = nul
               value={address}
               maxLength={2048}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="Search videos or type a website…"
+              placeholder="Search the web, videos, or type a website…"
               autoComplete="off" autoCapitalize="off" spellCheck="false"
             />
           </form>
@@ -130,32 +117,17 @@ export default function Browser({ token, notify, onOpenRoom, onSelectVideo = nul
 
           {current.kind === 'search' && (
             <div className="p-4 sm:p-6">
-              <h3 className="font-display text-lg font-bold">
-                {current.query ? `Results for “${current.query}”` : '🔥 Trending videos'}
-              </h3>
-              <div className="mt-3"><ErrorBanner>{searchError}</ErrorBanner></div>
-              {results === null ? (
-                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="aspect-video w-full" />)}
-                </div>
-              ) : results.length === 0 ? (
-                <p className="mt-6 text-sm text-zinc-400">No videos found. Try different words.</p>
-              ) : (
-                <ul className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {results.map((v) => (
-                    <li key={v.videoId} className="glass overflow-hidden rounded-2xl bg-[#120b22]/70">
-                      <img src={v.thumbnail} alt="" loading="lazy" className="aspect-video w-full object-cover" />
-                      <div className="p-3.5">
-                        <p className="line-clamp-2 font-display text-sm font-bold">{v.title}</p>
-                        <p className="mt-1 text-[11px] text-zinc-500">{[v.channel, v.duration, v.views].filter(Boolean).join(' · ')}</p>
-                        <button type="button" className="btn-primary mt-3 w-full !py-2.5" onClick={() => watch({ sourceType: 'youtube', ...v })}>
-                          ▶ Watch Together
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <Search
+                key={current.query}
+                token={token}
+                notify={notify}
+                onOpenRoom={onOpenRoom}
+                onSelectVideo={onSelectVideo}
+                onOpenPage={(url) => go({ kind: 'page', url })}
+                initialQuery={current.query}
+                initialType="videos"
+                compact
+              />
             </div>
           )}
 

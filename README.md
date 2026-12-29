@@ -30,8 +30,12 @@ platform restrictions and video access permissions are respected.
   it starts in your room (pick an existing room or create one), synced
   for everyone. Home / Browse / Search / Browser / My Room navigation
   (bottom tab bar on mobile), plus Browse and Browser buttons in every room.
+- **VibeRoom Search** (Google-style): big search bar with
+  All / Videos / Images / News tabs, real result cards (title, site, URL,
+  description, thumbnails), pagination, and ▶ Watch Together on video
+  results. No fake results — provider failure shows an honest empty state.
 - **Built-in Browser**: URL/search bar with back / forward / refresh / home.
-  Words search the video catalogue; YouTube and direct video links become
+  Words open VibeRoom Search; YouTube and direct video links become
   Watch Together in your room; other websites open in a sandboxed frame
   when they allow embedding, with a friendly blocked message and
   Open in Browser option when they do not (no restriction bypass).
@@ -77,6 +81,7 @@ Authenticated routes need `Authorization: Bearer <token>`.
 | POST | `/api/rooms/:id/close` | — | `{ok}` owner only |
 | PATCH | `/api/rooms/:id/settings` | `{controlMode}` | `{room}` owner only |
 | GET | `/api/browse?category=&q=` | — | `{videos,source,category,query,categories}` |
+| GET | `/api/search?q=&type=all\|videos\|images\|news&page=` | — | `{results,source,type,query,page,hasNext}` |
 | POST | `/api/rooms/:id/playback` | `{playback}` | `{room,playback}` members only |
 | GET | `/health` | — | `{status:"ok"}` |
 
@@ -110,6 +115,25 @@ Optional, for the official API: create a YouTube Data API v3 key in
 Google Cloud Console (enable "YouTube Data API v3", create an API key,
 restrict it to that API) and set `YOUTUBE_API_KEY` on the server.
 Set `VIBEROOM_BROWSE_SOURCE=demo` to force the demo catalogue.
+
+### Search API configuration
+
+`/api/search` works with no keys: the backend parses public Bing
+(web/news/images), DuckDuckGo (web) and YouTube (videos) result pages
+server-side and caches results for 5 minutes. For official APIs, set
+any of these **on the server only** (never in frontend code):
+
+- `GOOGLE_SEARCH_API_KEY` + `GOOGLE_SEARCH_CX` — Google Programmable
+  Search Engine (<https://programmablesearchengine.google.com/>; enable
+  "Search the entire web" and image search in the engine settings).
+- `BING_SEARCH_API_KEY` — Bing Web Search API v7
+  (<https://www.microsoft.com/en-us/bing/apis/bing-web-search-api>).
+- `YOUTUBE_API_KEY` — YouTube Data API v3 for video search (above).
+
+Configured official APIs are tried first; rate-limit (429) and provider
+errors return an empty list with an explanatory `note`, never fake
+results. Embedding restrictions, CSP, X-Frame-Options and DRM are always
+respected — blocked sites get an Open in Browser option.
 
 ## Deployment
 
