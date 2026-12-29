@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { classifyBrowserInput, isBlockedHost } from '../lib/browser';
+import { classifyBrowserInput, embedReasonText, isBlockedHost, siteLabel } from '../lib/browser';
+import { api } from '../lib/utils';
 import { WatchInRoomSheet } from './Browse';
 import Search from './Search';
 
@@ -24,7 +25,9 @@ export default function Browser({ token, notify, onOpenRoom, onSelectVideo = nul
   const [index, setIndex] = useState(0);
   const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
-  const [blocked, setBlocked] = useState(false);
+  // Page embed state: checking | loading | ready | blocked
+  const [pageState, setPageState] = useState('checking');
+  const [blockReason, setBlockReason] = useState('known-blocker');
   const [selected, setSelected] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const loadTimer = useRef(null);
@@ -40,14 +43,49 @@ export default function Browser({ token, notify, onOpenRoom, onSelectVideo = nul
       : current.kind === 'search' ? current.query
       : current.kind === 'video' ? (current.video.url || `https://www.youtube.com/watch?v=${current.video.videoId}`)
       : '');
-    setBlocked(current.kind === 'page' && isBlockedHost(current.url));
-    setLoading(current.kind === 'page');
     clearTimeout(loadTimer.current);
-    if (current.kind === 'page' && !isBlockedHost(current.url)) {
-      loadTimer.current = setTimeout(() => setBlocked(true), 9000);
+    if (current.kind !== 'page') { setLoading(false); return undefined; }
+
+    // Known blockers: error screen immediately, never frame them.
+    if (isBlockedHost(current.url)) {
+      setBlockReason('known-blocker');
+      setPageState('blocked');
+      setLoading(false);
+      return undefined;
     }
-    // 'search' entries render the Google-style Search component below.
-    return () => clearTimeout(loadTimer.current);
+
+    // Ask the server to read the site's embedding headers first, so a
+    // refused page becomes our dark error screen, not Chrome's blank
+    // "Refused to connect" page. Unknown -> try framing with a timeout.
+    let cancelled = false;
+    setPageState('checking');
+    setLoading(true);
+    api(`/api/browser/check?url=${encodeURIComponent(current.url)}`, { token })
+      .then((r) => {
+        if (cancelled) return;
+        if (r.embeddable === false) {
+          setBlockReason(r.reason || 'blocked');
+          setPageState('blocked');
+          setLoading(false);
+        } else {
+          setPageState('loading');
+          loadTimer.current = setTimeout(() => {
+            setBlockReason('timeout');
+            setPageState('blocked');
+            setLoading(false);
+          }, 7000);
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setPageState('loading');
+        loadTimer.current = setTimeout(() => {
+          setBlockReason('timeout');
+          setPageState('blocked');
+          setLoading(false);
+        }, 7000);
+      });
+    return () => { cancelled = true; clearTimeout(loadTimer.current); };
   }, [current, token, reloadKey]);
 
   function submit(e) {
@@ -144,27 +182,62 @@ export default function Browser({ token, notify, onOpenRoom, onSelectVideo = nul
             </div>
           )}
 
-          {current.kind === 'page' && (
-            <div>
-              {blocked && (
-                <div className="flex flex-wrap items-center gap-3 border-b border-amber-400/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-200" role="alert">
-                  <span className="min-w-0 flex-1">🚫 This site blocks opening inside other apps, so it may stay blank here.</span>
-                  <a className="btn-primary shrink-0 !py-2" href={current.url} target="_blank" rel="noopener noreferrer">Open in Browser ↗</a>
+          {current.kind === 'page' && pageState === 'blocked' && (
+            <div className="grid min-h-[55vh] place-items-center bg-[#0b0618] p-6 text-center sm:p-10" role="alert">
+              <div className="w-full max-w-md animate-fade-up">
+                <div className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-violet-500/15 text-4xl shadow-glow" aria-hidden="true">🚫</div>
+                <h3 className="mt-5 font-display text-2xl font-extrabold">
+                  {siteLabel(current.url)} can’t open inside VibeRoom
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-zinc-400">{embedReasonText(blockReason)}</p>
+                <p className="mt-2 truncate text-xs text-zinc-600">{current.url}</p>
+                <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+                  <a className="btn-primary !px-6 !py-3.5" href={current.url} target="_blank" rel="noopener noreferrer">
+                    Open External Browser ↗
+                  </a>
+                  <button type="button" className="btn-ghost !px-6 !py-3.5"
+                    onClick={() => go({ kind: 'search', query: siteLabel(current.url).replace(/\.(com|in|org|net|io|co).*$/, '') })}>
+                    🔍 Search videos instead
+                  </button>
+                </div>
+                <div className="mt-3 flex justify-center gap-2">
+                  <button type="button" className="btn-ghost !py-2 text-sm" disabled={index === 0} onClick={() => setIndex(index - 1)}>← Back</button>
+                  <button type="button" className="btn-ghost !py-2 text-sm" onClick={() => setReloadKey((k) => k + 1)}>↻ Try again</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {current.kind === 'page' && pageState !== 'blocked' && (
+            <div className="relative bg-[#0b0618]">
+              {pageState !== 'ready' && (
+                <div className="absolute inset-0 z-10 grid min-h-[55vh] place-items-center bg-[#0b0618] p-6 text-center" aria-live="polite">
+                  <div>
+                    <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-violet-500/25 border-t-violet-400" aria-hidden="true" />
+                    <p className="mt-4 font-display font-bold">Opening {siteLabel(current.url)}…</p>
+                    <p className="mt-1 text-sm text-zinc-500">Checking the site allows in-app browsing</p>
+                  </div>
                 </div>
               )}
-              <iframe
-                key={`${current.url}-${reloadKey}`}
-                title="Built-in browser page"
-                src={current.url}
-                className="h-[65vh] w-full bg-white"
-                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation"
-                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                referrerPolicy="strict-origin-when-cross-origin"
-                onLoad={() => { setLoading(false); clearTimeout(loadTimer.current); }}
-              />
+              {pageState === 'loading' || pageState === 'ready' ? (
+                <iframe
+                  key={`${current.url}-${reloadKey}`}
+                  title="Built-in browser page"
+                  src={current.url}
+                  className={`h-[65vh] w-full bg-[#0b0618] transition-opacity duration-300 ${pageState === 'ready' ? 'opacity-100' : 'opacity-0'}`}
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation"
+                  allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  onLoad={() => { setLoading(false); clearTimeout(loadTimer.current); setPageState('ready'); }}
+                />
+              ) : <div className="min-h-[55vh]" />}
               <p className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-xs text-zinc-500">
-                <span className="min-w-0 flex-1 truncate">{current.url} · Page blank? The site may block embedding.</span>
-                <a className="font-bold text-purple-300 hover:text-purple-200" href={current.url} target="_blank" rel="noopener noreferrer">Open in Browser ↗</a>
+                <span className="min-w-0 flex-1 truncate">{current.url}</span>
+                <button type="button" className="font-bold text-zinc-400 hover:text-zinc-200"
+                  onClick={() => { setBlockReason('unreachable'); setPageState('blocked'); }}>
+                  Page not showing?
+                </button>
+                <a className="font-bold text-purple-300 hover:text-purple-200" href={current.url} target="_blank" rel="noopener noreferrer">Open External Browser ↗</a>
               </p>
             </div>
           )}

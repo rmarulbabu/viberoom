@@ -37,8 +37,12 @@ platform restrictions and video access permissions are respected.
 - **Built-in Browser**: URL/search bar with back / forward / refresh / home.
   Words open VibeRoom Search; YouTube and direct video links become
   Watch Together in your room; other websites open in a sandboxed frame
-  when they allow embedding, with a friendly blocked message and
-  Open in Browser option when they do not (no restriction bypass).
+  when they allow embedding. Before framing, the server reads the
+  site's `X-Frame-Options` / CSP `frame-ancestors` headers
+  (`GET /api/browser/check`); sites that refuse embedding are never
+  framed and instead show a dark error screen with Open External
+  Browser, search and back options — no blank "Refused to connect"
+  page, and no restriction bypass.
 
 ## Run locally
 

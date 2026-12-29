@@ -62,6 +62,27 @@ export function classifyBrowserInput(raw) {
   return { kind: 'page', url: u.toString() };
 }
 
+/** Friendly site name for error screens, e.g. "netflix.com". */
+export function siteLabel(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return 'This site'; }
+}
+
+/** Human reason for an embedding failure (never raw header jargon). */
+export function embedReasonText(reason) {
+  switch (reason) {
+    case 'known-blocker':
+      return 'This site does not allow opening inside other apps. That is the site’s own security rule — VibeRoom respects it.';
+    case 'insecure-http':
+      return 'This site uses an insecure http:// address, which Chrome will not show inside a secure app.';
+    case 'timeout':
+      return 'The page took too long to load here. It may block embedding or be slow right now.';
+    case 'unreachable':
+      return 'We could not confirm this page can open inside VibeRoom.';
+    default:
+      return 'This website does not support embedding inside other apps, so Chrome refused to show it here.';
+  }
+}
+
 function videoEntry(videoId) {
   return {
     kind: 'video',

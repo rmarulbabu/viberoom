@@ -11,6 +11,7 @@ const { createAuthRouter } = require('./routes/auth');
 const { createRoomsRouter } = require('./routes/rooms');
 const { createBrowseRouter } = require('./routes/browse');
 const { createSearchRouter } = require('./routes/search');
+const { createBrowserRouter } = require('./routes/browser');
 const { registerSocket } = require('./socket');
 
 /**
@@ -80,6 +81,7 @@ function createApp() {
   app.use('/api/rooms', apiLimiter, createRoomsRouter({ io, presence }));
   app.use('/api/browse', browseLimiter, createBrowseRouter());
   app.use('/api/search', browseLimiter, createSearchRouter());
+  app.use('/api/browser', browseLimiter, createBrowserRouter());
 
   app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 
