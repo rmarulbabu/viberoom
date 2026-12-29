@@ -4,6 +4,7 @@ const ITEMS = [
   { id: 'home', label: 'Home', icon: '🏠', path: '/' },
   { id: 'browse', label: 'Browse', icon: '🧭', path: '/browse' },
   { id: 'search', label: 'Search', icon: '🔍', path: '/search' },
+  { id: 'browser', label: 'Browser', icon: '🌐', path: '/browser' },
   { id: 'my-room', label: 'My Room', icon: '🎬', path: '/my-room' },
 ];
 
@@ -43,7 +44,7 @@ export default function Nav({ active, onNavigate }) {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-[60] border-t border-white/10 bg-[#0b0618]/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden"
       >
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-5">
           {ITEMS.map((item) => (
             <button
               key={item.id}

@@ -233,7 +233,7 @@ export default function Browse({
   );
 }
 
-function WatchInRoomSheet({ token, video, notify, onClose, onOpenRoom }) {
+export function WatchInRoomSheet({ token, video, notify, onClose, onOpenRoom }) {
   const [rooms, setRooms] = useState(null);
   const [roomsError, setRoomsError] = useState('');
   const [newRoomName, setNewRoomName] = useState('');
@@ -267,9 +267,9 @@ function WatchInRoomSheet({ token, video, notify, onClose, onOpenRoom }) {
         token,
         body: {
           playback: {
-            sourceType: 'youtube',
-            videoId: video.videoId,
-            url: null,
+            sourceType: video.sourceType || 'youtube',
+            videoId: video.videoId || null,
+            url: video.url || null,
             title: video.title.slice(0, 120),
             position: 0,
             playing: true,

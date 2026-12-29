@@ -7,6 +7,7 @@ import {
 import { Logo, Spinner, Avatar, Skeleton, ErrorBanner, ConfirmModal } from './ui';
 import Player from './Player';
 import Browse from './Browse';
+import Browser from './Browser';
 
 async function copyText(text) {
   try {
@@ -43,6 +44,7 @@ export default function Room({ token, user, roomId, inviteCode, onBack, notify }
   const [modeBusy, setModeBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [browseOpen, setBrowseOpen] = useState(false);
+  const [browserOpen, setBrowserOpen] = useState(false);
 
   const socketRef = useRef(null);
   const chatScrollRef = useRef(null);
@@ -366,6 +368,7 @@ export default function Room({ token, user, roomId, inviteCode, onBack, notify }
           </p>
         </div>
         <button type="button" className="btn-ghost" onClick={() => setBrowseOpen(true)}>🧭 Browse</button>
+        <button type="button" className="btn-ghost" onClick={() => setBrowserOpen(true)}>🌐 Browser</button>
         <button type="button" onClick={copyCode} title="Copy room code"
           className="rounded-full border border-purple-400/30 bg-purple-500/10 px-3.5 py-2 font-mono text-sm font-bold tracking-[.25em] text-purple-200 transition hover:bg-purple-500/20">
           {room.code}
@@ -553,13 +556,37 @@ export default function Room({ token, user, roomId, inviteCode, onBack, notify }
                   return;
                 }
                 const pb = {
-                  sourceType: 'youtube', videoId: video.videoId, url: null,
+                  sourceType: video.sourceType || 'youtube', videoId: video.videoId || null, url: video.url || null,
                   title: video.title.slice(0, 120), position: 0, playing: true, updatedAt: Date.now(),
                 };
                 emitPlayback(pb);
                 pushSync(pb);
                 setBrowseOpen(false);
                 notify(`Now playing: ${video.title}`, 'success');
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {browserOpen && (
+        <div className="fixed inset-0 z-[70] overflow-y-auto bg-[#0b0618]/97 backdrop-blur-xl animate-fade-in" role="dialog" aria-modal="true" aria-label="Browser for this room">
+          <div className="mx-auto w-full max-w-7xl px-4 pb-16 pt-5 sm:px-5">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <p className="text-sm text-zinc-400">Watch Together plays for everyone in <span className="font-semibold text-zinc-100">{room.name}</span>, in sync.</p>
+              <button type="button" className="btn-ghost shrink-0 !rounded-full" onClick={() => setBrowserOpen(false)}>✕ Back to room</button>
+            </div>
+            <Browser
+              token={token}
+              notify={notify}
+              onSelectVideo={(video) => {
+                if (!canControl) { notify('Only the room owner can change the video right now.', 'error'); return; }
+                const pb = {
+                  sourceType: video.sourceType || 'youtube', videoId: video.videoId || null, url: video.url || null,
+                  title: (video.title || 'Video').slice(0, 120), position: 0, playing: true, updatedAt: Date.now(),
+                };
+                emitPlayback(pb); pushSync(pb); setBrowserOpen(false);
+                notify(`Now playing: ${pb.title}`, 'success');
               }}
             />
           </div>

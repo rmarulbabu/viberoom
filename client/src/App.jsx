@@ -5,6 +5,7 @@ import Auth from './components/Auth';
 import Dashboard from './components/Dashboard';
 import Room from './components/Room';
 import Browse from './components/Browse';
+import Browser from './components/Browser';
 import Nav from './components/Nav';
 
 function parseRoute() {
@@ -14,6 +15,7 @@ function parseRoute() {
   const page = match ? 'room'
     : path === '/browse' ? 'browse'
     : path === '/search' ? 'search'
+    : path === '/browser' ? 'browser'
     : path === '/my-room' ? 'my-room'
     : 'home';
   return {
@@ -161,6 +163,10 @@ export default function App() {
               onBack={() => navigate('/')}
               notify={notify}
             />
+          ) : route.page === 'browser' ? (
+            <main className="relative z-[2] mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-5">
+              <Browser token={token} notify={notify} onOpenRoom={openRoom} />
+            </main>
           ) : route.page === 'browse' || route.page === 'search' ? (
             <main className="relative z-[2] mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-5">
               <Browse

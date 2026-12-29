@@ -28,8 +28,13 @@ platform restrictions and video access permissions are respected.
 - **Browse & Discover**: thumbnail grid, search by title, and
   Trending / Movies / Music / Entertainment categories. Tap a video and
   it starts in your room (pick an existing room or create one), synced
-  for everyone. Home / Browse / Search / My Room navigation (bottom tab
-  bar on mobile), plus a Browse button inside every room.
+  for everyone. Home / Browse / Search / Browser / My Room navigation
+  (bottom tab bar on mobile), plus Browse and Browser buttons in every room.
+- **Built-in Browser**: URL/search bar with back / forward / refresh / home.
+  Words search the video catalogue; YouTube and direct video links become
+  Watch Together in your room; other websites open in a sandboxed frame
+  when they allow embedding, with a friendly blocked message and
+  Open in Browser option when they do not (no restriction bypass).
 
 ## Run locally
 
